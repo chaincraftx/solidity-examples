@@ -49,7 +49,7 @@ function add(uint a, uint b) public pure returns (uint) {
 
 **要求：**
 - 定义学生结构体（姓名、学号、成绩数组）
-- 添加学生
+- 添加学生（姓名、学号）
 - 为学生添加成绩
 - 计算学生平均成绩
 - 查询某个学生的所有信息

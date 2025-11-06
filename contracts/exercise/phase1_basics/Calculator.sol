@@ -1,8 +1,36 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.28;
 
+/**
+ * 计算器合约
+ *
+ * @title Calculator合约
+ * @author hank
+ * @notice 这个合约用于实现加、减、乘、除四则运算，求幂运算，阶乘运算，除零检查，使用 pure 函数，记录最近一次运算的结果
+ * @dev 更详细的技术说明
+ *
+ * 练习编号：1.1
+ * 练习名称：计算器合约
+ * 难度：⭐
+ *
+ * 练习要求：
+ * ✅ 实现加、减、乘、除四则运算
+ * ✅ 实现求幂运算（a^b）
+ * ✅ 实现阶乘运算
+ * ✅ 添加除零检查
+ * ✅ 使用 pure 函数（不需要读写状态）
+ * ✅ 记录最近一次运算的结果（需要状态变量）
+ */
 contract Calculator {
+    // ============================================
+    // 错误（自定义错误，节省 Gas）
+    // ============================================
+
     error NegativeResult(uint256 a, uint256 b);
+
+    // ============================================
+    // 公共函数（可以内部和外部调用）
+    // ============================================
 
     /*
      * 加法计算
@@ -26,21 +54,24 @@ contract Calculator {
         revert("Subtract: a should be greater than or equal to b");
         return a - b;
     }
-    
+
     /**
      * 不安全的减法, 如果a < b 则会revert NegativeResult 错误
-     * 
+     *
      * @param a 被减数
      * @param b 减数
      * @return 差
      */
-    function subtractUnsafe(uint256 a, uint256 b) public pure returns (uint256) {
+    function subtractUnsafe(
+        uint256 a,
+        uint256 b
+    ) public pure returns (uint256) {
         if (b > a) {
             revert NegativeResult(a, b);
         }
         return a - b;
     }
-    
+
     function subtract(uint256 a, uint256 b) public pure returns (int256) {
         // ✅ 先转换成 int256，再做减法，这样可以得到负数
         return int256(a) - int256(b);

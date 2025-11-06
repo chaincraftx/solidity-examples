@@ -58,7 +58,7 @@ exercise/
 
 ## 🎯 开始练习
 
-1. 查看 [EXERCISES.md](/EXERCISES.md) 了解详细的练习要求
+1. 查看 [EXERCISES.md](../../docs/EXERCISES.md) 了解详细的练习要求
 2. 在对应的阶段目录下创建你的合约
 3. 为每个练习编写测试（在 `test/` 目录）
 4. 完成后可以对比 `contracts/` 目录下的参考实现
