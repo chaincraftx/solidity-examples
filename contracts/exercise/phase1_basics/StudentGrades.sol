@@ -26,13 +26,17 @@ contract StudentGrades {
     event StudentDeleted(uint no);
     
     error StudentNotFound(uint no);
+    error StudentAlreadyExists(uint no);
+    error InvalidInput(string message);
 
     struct Student {
         bytes32 name;
         uint no;
         uint totalScore; // 总成绩
         uint courseCount; // 课程数量（用于计算平均成绩）
+        uint[] courseIds; // 学生选课的课程ID列表（用于遍历和删除）
         mapping(uint => uint16) scores; // 课程ID: 成绩
+        mapping(uint => bool) hasCourse; // 标记学生是否选了某门课程
     }
     
     struct Course {
@@ -64,10 +68,16 @@ contract StudentGrades {
      * @notice 如果学生已存在，请使用 addScore 添加成绩
      */
     function addStudent(bytes32 name, uint no) public onlyTeacher {
-        require(no > 0, unicode"学号不能为空");
+        if (no == 0) {
+            revert InvalidInput(unicode"学号不能为空");
+        }
+        // 检查姓名是否为空（bytes32 全为 0）
+        if (name == bytes32(0)) {
+            revert InvalidInput(unicode"姓名不能为空");
+        }
         Student storage student = students[no];
         if (student.no > 0) {
-            revert StudentNotFound(no); // 学生已存在，使用 addScore 添加成绩
+            revert StudentAlreadyExists(no);
         }
         student.name = name;
         student.no = no;
@@ -82,26 +92,43 @@ contract StudentGrades {
      * @notice 可以为已存在学生添加新课程成绩，或更新已有课程成绩
      */
     function addScore(uint no, uint courseId, uint16 score) public onlyTeacher {
-        require(no > 0, unicode"学号不能为空");
-        require(score >= 0 && score <= 100, unicode"成绩必须在0-100之间");
-        require(courseId > 0, unicode"课程ID不能为0");
+        if (no == 0) {
+            revert InvalidInput(unicode"学号不能为空");
+        }
+        if (score > 100) {
+            revert InvalidInput(unicode"成绩必须在0-100之间");
+        }
+        if (courseId == 0) {
+            revert InvalidInput(unicode"课程ID不能为0");
+        }
         
         Student storage student = students[no];
         if (student.no == 0) {
-            revert StudentNotFound(no); // 学生不存在，请先使用 addStudent 添加学生
+            revert StudentNotFound(no);
         }
+        
+        // 检查是否是新课程
+        bool isNewCourse = !student.hasCourse[courseId];
+        uint16 oldScore = student.scores[courseId];
         
         // 更新学生成绩
-        uint16 oldScore = student.scores[courseId];
         student.scores[courseId] = score;
+        student.hasCourse[courseId] = true;
         
-        // 如果是新课程，增加课程计数
-        if (oldScore == 0) {
+        // 如果是新课程，增加课程计数并添加到列表
+        if (isNewCourse) {
             student.courseCount++;
+            student.courseIds.push(courseId);
         }
         
-        // 更新学生总成绩
-        student.totalScore = student.totalScore + score - oldScore;
+        // 更新学生总成绩（防止下溢）
+        if (score >= oldScore) {
+            student.totalScore += (score - oldScore);
+        } else {
+            // 确保不会下溢
+            require(student.totalScore >= (oldScore - score), "Total score underflow");
+            student.totalScore -= (oldScore - score);
+        }
         
         // 更新课程信息
         Course storage course = courses[courseId];
@@ -113,10 +140,16 @@ contract StudentGrades {
             courseIds.push(courseId);
         } else {
             // 更新课程总成绩
-            if (oldScore == 0) {
+            if (isNewCourse) {
                 course.studentCount++;
             }
-            course.totalScore = course.totalScore + score - oldScore;
+            // 防止下溢
+            if (score >= oldScore) {
+                course.totalScore += (score - oldScore);
+            } else {
+                require(course.totalScore >= (oldScore - score), "Course total score underflow");
+                course.totalScore -= (oldScore - score);
+            }
         }
         
         emit StudentAdded(student.name, no, courseId, score);
@@ -133,18 +166,26 @@ contract StudentGrades {
         }
         
         // 先更新课程信息（在删除学生之前）
-        for (uint i = 0; i < courseIds.length; i++) {
-            uint courseId = courseIds[i];
+        // 使用学生的课程列表，而不是所有课程，提高 Gas 效率
+        for (uint i = 0; i < student.courseIds.length; i++) {
+            uint courseId = student.courseIds[i];
             uint16 score = student.scores[courseId];
-            if (score > 0) {
-                Course storage course = courses[courseId];
-                course.totalScore -= score;
-                course.studentCount--;
-            }
+            
+            Course storage course = courses[courseId];
+            // 防止下溢
+            require(course.totalScore >= score, "Course total score underflow");
+            course.totalScore -= score;
+            
+            require(course.studentCount > 0, "Course student count underflow");
+            course.studentCount--;
+            
+            // 如果课程没有学生了，可以考虑清理（可选）
+            // 这里保留课程信息，因为可能还有其他用途
         }
         
         // 然后删除学生
         delete students[no];
+        require(studentCount > 0, "Student count underflow");
         studentCount--;
 
         emit StudentDeleted(no);
