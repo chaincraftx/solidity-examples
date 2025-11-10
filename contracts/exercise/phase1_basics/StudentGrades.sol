@@ -54,6 +54,7 @@ contract StudentGrades {
     address public owner;
 
     uint[] private courseIds;
+    uint[] private studentIds;
     uint public studentCount;
 
     constructor() {
@@ -83,7 +84,10 @@ contract StudentGrades {
         student.no = no;
         student.totalScore = 0;
         student.courseCount = 0;
+
         studentCount++;
+        studentIds.push(no);
+
         emit StudentAdded(name, no, 0, 0);
     }
     
@@ -184,8 +188,16 @@ contract StudentGrades {
         }
         
         // 然后删除学生
+        for (uint i = 0; i < studentIds.length; i++) {
+            if (studentIds[i] == no) {
+                studentIds[i] = studentIds[studentIds.length - 1];
+                studentIds.pop();
+                break;
+            }
+        }
         delete students[no];
         require(studentCount > 0, "Student count underflow");
+
         studentCount--;
 
         emit StudentDeleted(no);
@@ -267,5 +279,41 @@ contract StudentGrades {
      */
     function getStudentCount() public view returns (uint count) {
         return studentCount;
+    }
+    
+    /**
+     * 按照总成绩查询排名
+     */
+    function getStudentRankByTotalScore(uint no) public view returns (uint rank) {
+        Student storage student = students[no];
+        if (student.no == 0) {
+            revert StudentNotFound(no);
+        }
+        uint totalScore = student.totalScore;
+        uint _rank = 1;
+        for (uint i = 0; i < studentIds.length; i++) {
+            if (students[studentIds[i]].totalScore > totalScore && studentIds[i] != no) {
+                _rank++;
+            }
+        }
+        return _rank;
+    }
+    
+    /**
+     * 按照课程查询学生排名
+     */
+    function getStudentRankByCourseScore(uint no, uint courseId) public view returns (uint rank) {
+        Student storage student = students[no];
+        if (student.no == 0) {
+            revert StudentNotFound(no);
+        }
+        uint score = student.scores[courseId];
+        uint _rank = 1;
+        for (uint i = 0; i < studentIds.length; i++) {
+            if (students[studentIds[i]].scores[courseId] > score && studentIds[i] != no) {
+                _rank++;    
+            }
+        }
+        return _rank;
     }
 }
